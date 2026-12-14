@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'nisithaweb@gmail.com'
+          && request.auth.token.email_verified == true)
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return isNonEmptyStr(val, 160)
+        && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidOrderStatus(st) {
+      return st in ['pending', 'knitting', 'shipped', 'delivered', 'cancelled'];
+    }
+
+    function isValidProduct(d, productId) {
+      return d.keys().hasAll([
+          'id', 'name', 'category', 'price', 'compareAt', 'axis', 'variants',
+          'photoVariant', 'rating', 'reviews', 'isNew', 'featured', 'moods',
+          'description', 'details', 'care', 'image', 'specimen', 'alt',
+          'archived', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'name', 'category', 'price', 'compareAt', 'axis', 'variants',
+          'photoVariant', 'rating', 'reviews', 'isNew', 'featured', 'moods',
+          'description', 'details', 'care', 'image', 'specimen', 'alt',
+          'archived', 'updatedAt'
+        ])
+        && d.id == productId
+        && isNonEmptyStr(d.name, 140)
+        && d.category in ['sweaters', 'cardigans', 'accessories', 'care']
+        && d.price is int && d.price >= 100 && d.price <= 500000
+        && (d.compareAt == null || (d.compareAt is int && d.compareAt >= d.price && d.compareAt <= 1000000))
+        && isNonEmptyStr(d.axis, 40)
+        && d.variants is list && d.variants.size() >= 1 && d.variants.size() <= 12
+        && isNonEmptyStr(d.photoVariant, 64)
+        && (d.rating is float || d.rating is int) && d.rating >= 0 && d.rating <= 5
+        && d.reviews is int && d.reviews >= 0 && d.reviews <= 1000000
+        && d.isNew is bool
+        && d.featured is int && d.featured >= 0 && d.featured <= 9999
+        && d.moods is list && d.moods.size() <= 10
+        && isOptStr(d.description, 2000)
+        && d.details is list && d.details.size() <= 10
+        && isOptStr(d.care, 1000)
+        && isOptStr(d.image, 500)
+        && d.specimen is map
+        && isOptStr(d.alt, 500)
+        && d.archived is bool
+        && d.updatedAt == request.time;
+    }
+
+    function isValidOrderCreate(d) {
+      return d.keys().hasAll([
+          'orderNumber', 'customerUid', 'email', 'firstName', 'lastName', 'phone',
+          'address1', 'address2', 'city', 'state', 'zip', 'methodId', 'methodName',
+          'arrivalDate', 'lines', 'subtotal', 'promoCode', 'discount', 'shipping',
+          'tax', 'total', 'status', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'orderNumber', 'customerUid', 'email', 'firstName', 'lastName', 'phone',
+          'address1', 'address2', 'city', 'state', 'zip', 'methodId', 'methodName',
+          'arrivalDate', 'lines', 'subtotal', 'promoCode', 'discount', 'shipping',
+          'tax', 'total', 'status', 'createdAt', 'updatedAt'
+        ])
+        && d.orderNumber is string && d.orderNumber.matches('^KK-[0-9]{4,10}$')
+        && ((!isSignedIn() && d.customerUid == 'guest')
+            || (isSignedIn() && d.customerUid == request.auth.uid))
+        && isValidEmail(d.email)
+        && isNonEmptyStr(d.firstName, 80)
+        && isNonEmptyStr(d.lastName, 80)
+        && isOptStr(d.phone, 40)
+        && isNonEmptyStr(d.address1, 160)
+        && isOptStr(d.address2, 160)
+        && isNonEmptyStr(d.city, 100)
+        && isNonEmptyStr(d.state, 10)
+        && isNonEmptyStr(d.zip, 20)
+        && d.methodId in ['standard', 'express', 'courier']
+        && isNonEmptyStr(d.methodName, 60)
+        && isNonEmptyStr(d.arrivalDate, 60)
+        && d.lines is list && d.lines.size() >= 1 && d.lines.size() <= 50
+        && d.subtotal is int && d.subtotal >= 0 && d.subtotal <= 10000000
+        && isOptStr(d.promoCode, 24)
+        && d.discount is int && d.discount >= 0 && d.discount <= d.subtotal
+        && d.shipping is int && d.shipping >= 0 && d.shipping <= 50000
+        && d.tax is int && d.tax >= 0 && d.tax <= 2000000
+        && d.total is int && d.total >= 0 && d.total <= 12000000
+        && d.status == 'pending'
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function isValidOrderUpdate(nextD, prevD) {
+      return !(prevD.status in ['delivered', 'cancelled'])
+        && nextD.diff(prevD).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && isValidOrderStatus(nextD.status)
+        && nextD.updatedAt == request.time;
+    }
+
+    function isValidPromo(d, promoId) {
+      return d.keys().hasAll(['code', 'type', 'value', 'label', 'active', 'updatedAt'])
+        && d.keys().hasOnly(['code', 'type', 'value', 'label', 'active', 'updatedAt'])
+        && d.code == promoId
+        && d.code is string && d.code.size() >= 2 && d.code.size() <= 24
+        && d.type == 'percent'
+        && d.value is int && d.value >= 1 && d.value <= 90
+        && isNonEmptyStr(d.label, 120)
+        && d.active is bool
+        && d.updatedAt == request.time;
+    }
+
+    function isValidSubscriber(d) {
+      return d.keys().hasAll(['email', 'source', 'productId', 'variantKey', 'createdAt'])
+        && d.keys().hasOnly(['email', 'source', 'productId', 'variantKey', 'createdAt'])
+        && isValidEmail(d.email)
+        && d.source in ['letter', 'checkout', 'restock']
+        && isOptStr(d.productId, 64)
+        && isOptStr(d.variantKey, 64)
+        && d.createdAt == request.time;
+    }
+
+    function isValidAdminDoc(d) {
+      return d.keys().hasAll(['email', 'role', 'createdAt'])
+        && d.keys().hasOnly(['email', 'role', 'createdAt'])
+        && isValidEmail(d.email)
+        && d.role == 'admin'
+        && d.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Healthcheck document (no PII)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Public catalog overrides and custom knitwear pieces (non-PII storefront catalog)
+    match /products/{productId} {
+      // eslint-disable-next-line @firebase/security-rules/no-open-reads
+      allow read: if true;
+      allow create, update: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming(), productId);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Customer orders (strict PII protection)
+    match /orders/{orderId} {
+      allow get, list: if isAdmin()
+        || (isSignedIn() && existing().customerUid == request.auth.uid);
+      allow create: if isValidId(orderId)
+        && isValidOrderCreate(incoming());
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidOrderUpdate(incoming(), existing());
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Promo codes (non-PII storefront discounts)
+    match /promos/{promoId} {
+      // eslint-disable-next-line @firebase/security-rules/no-open-reads
+      allow read: if true;
+      allow create, update: if isValidId(promoId)
+        && isAdmin()
+        && isValidPromo(incoming(), promoId);
+      allow delete: if isValidId(promoId) && isAdmin();
+    }
+
+    // Newsletter & restock subscribers (PII: admin read only)
+    match /subscribers/{subscriberId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(subscriberId)
+        && isValidSubscriber(incoming());
+      allow update: if false;
+      allow delete: if isValidId(subscriberId) && isAdmin();
+    }
+
+    // Admin registry
+    match /admins/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminDoc(incoming());
+      allow update, delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

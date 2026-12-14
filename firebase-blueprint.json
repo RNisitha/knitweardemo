@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "ProductOverride": {
+      "title": "ProductOverride",
+      "description": "Catalog piece configuration or price/stock override managed via the Keepers Admin Panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Product identifier (e.g. kk-01 or kk-25)." },
+        "name": { "type": "string", "description": "Display name of the knitwear or care piece." },
+        "category": { "type": "string", "enum": ["sweaters", "cardigans", "accessories", "care"] },
+        "price": { "type": "integer", "description": "Base price in US cents." },
+        "compareAt": { "type": ["integer", "null"], "description": "Original price in US cents if on sale." },
+        "axis": { "type": "string", "description": "Variant selector axis label (Colour, Option, Size, Set, Palette)." },
+        "variants": {
+          "type": "array",
+          "description": "Available variants with stock and pricing.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string" },
+              "label": { "type": "string" },
+              "tone": { "type": ["string", "null"] },
+              "price": { "type": "integer" },
+              "stock": { "type": "integer" }
+            },
+            "required": ["key", "label", "price", "stock"]
+          }
+        },
+        "photoVariant": { "type": "string" },
+        "rating": { "type": "number" },
+        "reviews": { "type": "integer" },
+        "isNew": { "type": "boolean" },
+        "featured": { "type": "integer" },
+        "moods": { "type": "array", "items": { "type": "string" } },
+        "description": { "type": "string" },
+        "details": { "type": "array", "items": { "type": "string" } },
+        "care": { "type": "string" },
+        "image": { "type": "string" },
+        "specimen": {
+          "type": "object",
+          "properties": {
+            "shape": { "type": "string" },
+            "pattern": { "type": "string" },
+            "gauge": { "type": "string" }
+          }
+        },
+        "alt": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "category", "price", "compareAt", "axis", "variants",
+        "photoVariant", "rating", "reviews", "isNew", "featured", "moods",
+        "description", "details", "care", "image", "specimen", "alt", "archived", "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer storefront order submitted during checkout and managed by store admins.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string" },
+        "customerUid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "phone": { "type": "string" },
+        "address1": { "type": "string" },
+        "address2": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "zip": { "type": "string" },
+        "methodId": { "type": "string" },
+        "methodName": { "type": "string" },
+        "arrivalDate": { "type": "string" },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "productName": { "type": "string" },
+              "variantKey": { "type": "string" },
+              "variantLabel": { "type": "string" },
+              "unitPrice": { "type": "integer" },
+              "qty": { "type": "integer" },
+              "lineTotal": { "type": "integer" }
+            },
+            "required": ["productId", "productName", "variantKey", "variantLabel", "unitPrice", "qty", "lineTotal"]
+          }
+        },
+        "subtotal": { "type": "integer" },
+        "promoCode": { "type": "string" },
+        "discount": { "type": "integer" },
+        "shipping": { "type": "integer" },
+        "tax": { "type": "integer" },
+        "total": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "knitting", "shipped", "delivered", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber", "customerUid", "email", "firstName", "lastName", "phone",
+        "address1", "address2", "city", "state", "zip", "methodId", "methodName",
+        "arrivalDate", "lines", "subtotal", "promoCode", "discount", "shipping",
+        "tax", "total", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Percentage discount promo code validated during cart/checkout.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "type": { "type": "string", "enum": ["percent"] },
+        "value": { "type": "integer" },
+        "label": { "type": "string" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "value", "label", "active", "updatedAt"]
+    },
+    "Subscriber": {
+      "title": "Subscriber",
+      "description": "Mill letter or back-in-stock email subscriber.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "source": { "type": "string", "enum": ["letter", "checkout", "restock"] },
+        "productId": { "type": "string" },
+        "variantKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "source", "productId", "variantKey", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store administrator record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/ProductOverride" },
+      "description": "Publicly readable catalog overrides and custom products; writable only by store admins."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders. Customers can submit new pending orders; only store admins or the authenticated order owner may read, and only admins may update fulfillment status."
+    },
+    "/promos/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Publicly readable active promo codes; managed only by store admins."
+    },
+    "/subscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/Subscriber" },
+      "description": "Newsletter and restock notification emails. Anyone can submit a signup; only admins may list or delete subscribers."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin authorization registry readable by the signed-in admin and manageable by bootstrapped admins."
+    }
+  }
+}
